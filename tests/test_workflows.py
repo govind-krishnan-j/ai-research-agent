@@ -55,3 +55,15 @@ class WorkflowTests(unittest.TestCase):
             get.return_value.raise_for_status.side_effect = HTTPError("page missing")
             with self.assertRaises(agent.ResearchError):
                 agent.research_topic("example")
+
+    def test_part_number_retries_search_when_initial_pages_are_unreadable(self):
+        part = "DEMOBGT60UTR11AIPTOBO1"
+        blocked = "https://distributor.example/product"
+        manual = "https://manufacturer.example/evaluation-board"
+        with patch.object(agent, "web_search", side_effect=[[blocked], [blocked, manual]]) as search, patch.object(
+            agent, "read_page", side_effect=["Could not read page: forbidden", "Manufacturer's board specifications."]
+        ) as read, patch.object(agent, "make_request", return_value="Report") as generate:
+            self.assertEqual(agent.research_topic(part, "brief"), ("Report", [manual]))
+        self.assertEqual([call.args[0] for call in search.call_args_list], [part, f'"{part}" datasheet'])
+        self.assertEqual([call.args[0] for call in read.call_args_list], [blocked, manual])
+        generate.assert_called_once_with(part, ["Manufacturer's board specifications."], "brief")
