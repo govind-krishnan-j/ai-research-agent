@@ -123,15 +123,29 @@ def make_request(topic, pages, length):
 
 def research_topic(topic: str, length: ReportLength = "detailed") -> tuple[str, list[str]]:
     sources, pages = [], []
-    for url in dict.fromkeys(web_search(topic)):
-        text = read_page(url)
-        if text.strip() and not text.startswith(("Could not read page:", "Page content could not be extracted")):
-            sources.append(url)
-            pages.append(text)
-            if len(pages) == 2:
-                break
+    seen_urls = set()
+    queries = [topic]
+    if re.fullmatch(r"[\w.-]+", topic) and any(char.isdigit() for char in topic):
+        queries.append(f'"{topic}" datasheet')
+
+    for query in queries:
+        for url in web_search(query):
+            if url in seen_urls:
+                continue
+            seen_urls.add(url)
+            text = read_page(url)
+            if text.strip() and not text.startswith(("Could not read page:", "Page content could not be extracted")):
+                sources.append(url)
+                pages.append(text)
+                if len(pages) == 2:
+                    break
+        if pages:
+            break
+
+    if not seen_urls:
+        raise ResearchError("The search returned no usable links. Try adding the manufacturer or product name.")
     if not pages:
-        raise ResearchError("The agent could not read enough source material. Please try again.")
+        raise ResearchError("The app found links but couldn't read their contents. Try adding the manufacturer or product name.")
     try:
         return make_request(topic, pages, length), sources
     except ResearchError as exc:

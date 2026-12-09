@@ -1,16 +1,26 @@
+from urllib.parse import urlsplit
+
 import requests
 from bs4 import BeautifulSoup
 from ddgs import DDGS
 
 
-def web_search(query: str, num_results: int = 3) -> list[str]:
-    """Search DuckDuckGo and return a list of URLs."""
+def web_search(query: str, num_results: int = 5) -> list[str]:
+    """Return absolute HTTP(S) links from the search results."""
     urls = []
     try:
         with DDGS() as ddgs:
             results = ddgs.text(query, max_results=num_results)
             for r in results:
-                urls.append(r["href"])
+                url = r.get("href")
+                if not isinstance(url, str):
+                    continue
+                try:
+                    parsed = urlsplit(url)
+                except ValueError:
+                    continue
+                if parsed.scheme in ("http", "https") and parsed.hostname:
+                    urls.append(url)
         return urls
     except Exception as e:
         return []
